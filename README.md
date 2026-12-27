@@ -28,6 +28,7 @@ git clone https://github.com/LuisGuilhermeRampaso/rest-api
 cd rest-api
 npm install
 cp .env.example .env
+# preencha o JWT_SECRET no .env
 npm run dev
 ```
 
@@ -37,9 +38,23 @@ Servidor sobe em `http://localhost:3000`.
 
 ## Variáveis de ambiente
 
-```env
-PORT=3000
-JWT_SECRET=troque_por_uma_string_longa_e_aleatoria
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `JWT_SECRET` | Sim | Segredo que assina os tokens, com 32 caracteres ou mais. Sem ele, a API não inicia |
+| `PORT` | Não | Porta do servidor. Padrão: `3000` |
+
+Para gerar um segredo:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+---
+
+## Testes
+
+```bash
+npm test
 ```
 
 ---
@@ -224,6 +239,7 @@ Respostas `429 Too Many Requests` quando o limite é atingido.
 ```
 src/
 ├── config/
+│   ├── env.ts              # Lê e valida as variáveis de ambiente
 │   └── swagger.ts          # Spec OpenAPI 3.0
 ├── db/
 │   └── inMemory.ts         # Armazenamento em memória (Map)
