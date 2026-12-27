@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
+import { env } from '../config/env'
 import { JwtPayload } from '../types'
-
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-in-production'
 
 export function authenticate(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization
@@ -15,7 +14,7 @@ export function authenticate(req: Request, res: Response, next: NextFunction): v
   const token = authHeader.split(' ')[1]
 
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as JwtPayload
+    const payload = jwt.verify(token, env.JWT_SECRET) as JwtPayload
     req.user = payload
     next()
   } catch {
@@ -24,5 +23,5 @@ export function authenticate(req: Request, res: Response, next: NextFunction): v
 }
 
 export function generateToken(payload: JwtPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' })
+  return jwt.sign(payload, env.JWT_SECRET, { expiresIn: '7d' })
 }
