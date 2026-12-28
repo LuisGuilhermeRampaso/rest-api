@@ -1,277 +1,97 @@
-# REST API — Luis Guilherme Rampaso
+# REST API
 
-API REST pública com autenticação JWT, documentação Swagger/OpenAPI, rate limiting e versionamento de rotas. Desenvolvida em TypeScript com Express.
+A task API with user accounts, built with Express 5 and TypeScript. It has JWT login, input validation, rate limits and interactive documentation.
 
-**Docs ao vivo:** `http://localhost:3000/docs`
+This is a study project. The data is kept in memory, so it is lost when the server restarts.
 
----
+## Run it locally
 
-## Stack
-
-| Camada | Tecnologia |
-|---|---|
-| Runtime | Node.js + TypeScript |
-| Framework | Express 5 |
-| Autenticação | JWT (jsonwebtoken) + bcryptjs |
-| Validação | Zod |
-| Documentação | Swagger UI + swagger-jsdoc |
-| Rate limiting | express-rate-limit |
-| Segurança | helmet + cors |
-| Logs | morgan |
-
----
-
-## Rodar localmente
+Requires Node.js 22.12 or newer.
 
 ```bash
-git clone https://github.com/LuisGuilhermeRampaso/rest-api
+git clone https://github.com/LuisGuilhermeRampaso/rest-api.git
 cd rest-api
 npm install
 cp .env.example .env
-# preencha o JWT_SECRET no .env
-npm run dev
 ```
 
-Servidor sobe em `http://localhost:3000`.
-
----
-
-## Variáveis de ambiente
-
-| Variável | Obrigatória | Descrição |
-|---|---|---|
-| `JWT_SECRET` | Sim | Segredo que assina os tokens, com 32 caracteres ou mais. Sem ele, a API não inicia |
-| `PORT` | Não | Porta do servidor. Padrão: `3000` |
-
-Para gerar um segredo:
+Generate a secret and paste it in `.env` as `JWT_SECRET`:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
----
+Then start the server:
 
-## Testes
+```bash
+npm run dev
+```
+
+Open `http://localhost:3000/docs` to see and try every endpoint in Swagger UI.
+
+| Variable | Required | Description |
+|---|---|---|
+| `JWT_SECRET` | Yes | Signs the login tokens. At least 32 characters |
+| `PORT` | No | Server port. The default is `3000` |
+
+## Endpoints
+
+| Method and path | What it does | Needs a token |
+|---|---|---|
+| `POST /api/v1/auth/register` | Creates an account and returns a token | No |
+| `POST /api/v1/auth/login` | Returns a token | No |
+| `GET /api/v1/users/me` | Returns the current user | Yes |
+| `GET /api/v1/tasks` | Lists your tasks | Yes |
+| `POST /api/v1/tasks` | Creates a task | Yes |
+| `GET /api/v1/tasks/:id` | Returns one task | Yes |
+| `PATCH /api/v1/tasks/:id` | Changes only the fields you send | Yes |
+| `DELETE /api/v1/tasks/:id` | Deletes a task | Yes |
+| `GET /health` | Shows that the server is running | No |
+
+Send the token in the `Authorization: Bearer <token>` header. It is valid for 7 days.
+
+```bash
+curl -X PATCH http://localhost:3000/api/v1/tasks/<id> \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "done"}'
+```
+
+## Technical decisions
+
+- **No secret, no server.** The API stops at startup if `JWT_SECRET` is missing or too short. There is no default value, because anyone could read it in the code and create a valid token.
+- **Creating and updating have different rules.** A new task gets default values for the missing fields. An update must not, or changing the title would also reset the status.
+- **Other people's tasks look like they don't exist.** The API answers `404` instead of `403`, so it does not reveal which ids are real.
+- **Layers.** Routes define the paths, controllers handle HTTP, schemas validate the input with Zod, and services hold the rules.
+- **Basic protection.** Passwords are hashed with bcrypt. Each IP address can make 100 requests every 15 minutes, and only 10 to the login and register routes.
+
+## Tests
 
 ```bash
 npm test
 ```
 
----
+The tests cover partial updates, tokens signed with the wrong secret, and the startup checks. GitHub Actions runs the build and the tests on every pull request.
 
-## Endpoints
+## Known limits
 
-### Auth
+- There is no database. The next step is to replace [`inMemory.ts`](src/db/inMemory.ts) with a real one.
+- Malformed JSON gets an HTML error page instead of a JSON answer.
+- Error messages are in Portuguese.
 
-#### `POST /api/v1/auth/register`
-
-**Request:**
-```json
-{
-  "name": "Luis Guilherme",
-  "email": "luis@email.com",
-  "password": "minhasenha123"
-}
-```
-
-**Response `201`:**
-```json
-{
-  "status": "success",
-  "data": {
-    "user": {
-      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-      "name": "Luis Guilherme",
-      "email": "luis@email.com",
-      "createdAt": "2025-04-02T12:00:00.000Z"
-    },
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-  }
-}
-```
-
----
-
-#### `POST /api/v1/auth/login`
-
-**Request:**
-```json
-{
-  "email": "luis@email.com",
-  "password": "minhasenha123"
-}
-```
-
-**Response `200`:**
-```json
-{
-  "status": "success",
-  "data": {
-    "user": {
-      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-      "name": "Luis Guilherme",
-      "email": "luis@email.com"
-    },
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-  }
-}
-```
-
----
-
-### Users
-
-> Todas as rotas a partir daqui exigem o header: `Authorization: Bearer <token>`
-
-#### `GET /api/v1/users/me`
-
-**Response `200`:**
-```json
-{
-  "status": "success",
-  "data": {
-    "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    "name": "Luis Guilherme",
-    "email": "luis@email.com",
-    "createdAt": "2025-04-02T12:00:00.000Z"
-  }
-}
-```
-
----
-
-### Tasks
-
-#### `GET /api/v1/tasks`
-
-**Response `200`:**
-```json
-{
-  "status": "success",
-  "data": [
-    {
-      "id": "t1b2c3d4-e5f6-7890-abcd-ef1234567890",
-      "userId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-      "title": "Implementar autenticação JWT",
-      "description": "Adicionar middleware de autenticação na API",
-      "status": "in_progress",
-      "createdAt": "2025-04-02T12:00:00.000Z",
-      "updatedAt": "2025-04-02T14:00:00.000Z"
-    }
-  ],
-  "total": 1
-}
-```
-
----
-
-#### `POST /api/v1/tasks`
-
-**Request:**
-```json
-{
-  "title": "Implementar autenticação JWT",
-  "description": "Adicionar middleware de autenticação na API",
-  "status": "pending"
-}
-```
-
-**Response `201`:**
-```json
-{
-  "status": "success",
-  "data": {
-    "id": "t1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    "userId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    "title": "Implementar autenticação JWT",
-    "description": "Adicionar middleware de autenticação na API",
-    "status": "pending",
-    "createdAt": "2025-04-02T12:00:00.000Z",
-    "updatedAt": "2025-04-02T12:00:00.000Z"
-  }
-}
-```
-
----
-
-#### `PATCH /api/v1/tasks/:id`
-
-**Request:**
-```json
-{
-  "status": "done"
-}
-```
-
-**Response `200`:**
-```json
-{
-  "status": "success",
-  "data": {
-    "id": "t1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    "status": "done",
-    "updatedAt": "2025-04-02T15:30:00.000Z"
-  }
-}
-```
-
----
-
-#### `DELETE /api/v1/tasks/:id`
-
-**Response `204`:** sem corpo.
-
----
-
-## Rate Limiting
-
-| Rota | Limite |
-|---|---|
-| Global | 100 req / 15 min |
-| `/auth/*` | 10 req / 15 min |
-
-Respostas `429 Too Many Requests` quando o limite é atingido.
-
----
-
-## Estrutura do projeto
+## Project structure
 
 ```
 src/
-├── config/
-│   ├── env.ts              # Lê e valida as variáveis de ambiente
-│   └── swagger.ts          # Spec OpenAPI 3.0
-├── db/
-│   └── inMemory.ts         # Armazenamento em memória (Map)
-├── middlewares/
-│   ├── auth.ts             # JWT verify + generateToken
-│   └── rateLimit.ts        # globalLimiter + authLimiter
-├── types/
-│   └── index.ts            # User, Task, JwtPayload + Express augmentation
-├── v1/
-│   ├── controllers/        # Camada HTTP (parse, resposta)
-│   ├── routes/             # Roteamento + JSDoc Swagger
-│   ├── schemas/            # Validação Zod
-│   └── services/           # Lógica de negócio
-├── app.ts                  # Express setup (middlewares, rotas, Swagger UI)
-└── server.ts               # Entry point
+├── config/         Environment variables and OpenAPI settings
+├── db/             In-memory storage
+├── middlewares/    Login check and rate limits
+├── v1/             Controllers, routes, schemas and services
+├── app.ts          Express setup
+└── server.ts       Starts the server
+tests/              API and configuration tests
 ```
 
----
+## Author
 
-## Health Check
-
-```bash
-curl http://localhost:3000/health
-# { "status": "ok", "version": "1.0.0", "timestamp": "..." }
-```
-
----
-
-## Autor
-
-**Luis Guilherme Rampaso** — Desenvolvedor de Soluções
-
-- GitHub: [@LuisGuilhermeRampaso](https://github.com/LuisGuilhermeRampaso)
-- LinkedIn: [luis-rampaso](https://www.linkedin.com/in/luis-rampaso)
-- Email: luishisse@gmail.com
+Luis Guilherme Rampaso: [GitHub](https://github.com/LuisGuilhermeRampaso) · [LinkedIn](https://www.linkedin.com/in/luis-rampaso)
